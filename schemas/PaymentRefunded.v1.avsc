@@ -1,0 +1,10 @@
+{
+  "type": "record", "name": "PaymentRefunded", "namespace": "cinema",
+  "fields": [
+    {"name": "event_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "occurred_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "booking_id", "type": "string"},
+    {"name": "payment_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "amount", "type": "int"}
+  ]
+}

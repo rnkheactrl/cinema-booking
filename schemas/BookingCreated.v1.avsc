@@ -1,0 +1,16 @@
+{
+  "type": "record", "name": "BookingCreated", "namespace": "cinema",
+  "fields": [
+    {"name": "event_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "occurred_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "booking_id", "type": "string"},
+    {"name": "customer_name", "type": "string"},
+    {"name": "customer_email", "type": "string"},
+    {"name": "showtime_id", "type": "int"},
+    {"name": "movie_title", "type": "string"},
+    {"name": "hall", "type": "string"},
+    {"name": "starts_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "seats", "type": {"type": "array", "items": "string"}},
+    {"name": "amount", "type": "int"}
+  ]
+}

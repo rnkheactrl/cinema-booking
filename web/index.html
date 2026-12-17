@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinema booking</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#22211f; --dim:#6d6a64; --line:#dedbd4; --accent:#a3263a; --ok:#2c7a4b; --wait:#b07410; }
+  * { box-sizing:border-box }
+  body { margin:0; font:15px/1.45 "Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--ink) }
+  header { padding:14px 24px; border-bottom:1px solid var(--line); background:var(--card); display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center }
+  h1 { font-size:20px; margin:0 auto 0 0 } h2 { font-size:15px; margin:0 0 10px }
+  main { display:grid; grid-template-columns:270px minmax(0,1fr) 330px; gap:16px; padding:16px 24px; align-items:start }
+  @media (max-width:1050px) { main { grid-template-columns:1fr } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:16px }
+  input { font:inherit; padding:6px 9px; border:1px solid var(--line); border-radius:6px; width:190px }
+  button { font:inherit; padding:7px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); cursor:pointer }
+  button:hover { border-color:var(--ink) } button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+  button.main { background:var(--accent); border-color:var(--accent); color:#fff } button:disabled { opacity:.45; cursor:default }
+  .show { display:block; width:100%; text-align:left; margin-bottom:6px } .show.on { border-color:var(--accent); box-shadow:inset 3px 0 var(--accent) }
+  .dim { color:var(--dim); font-size:13px }
+  .hall { overflow-x:auto; padding-bottom:6px } .row { display:flex; gap:4px; margin-bottom:4px; align-items:center } .row b { width:18px; font-size:12px; color:var(--dim) }
+  .seat { flex:none; width:28px; height:26px; padding:0; font-size:11px; border-radius:5px }
+  .seat.HELD { background:#f1dcb0; border-color:#d9b76a } .seat.SOLD { background:#d3d0c9; color:#8d897f } .seat.sel { background:var(--accent); color:#fff; border-color:var(--accent) }
+  .screen { text-align:center; font-size:12px; color:var(--dim); border-bottom:3px solid var(--line); margin:0 0 12px; padding-bottom:4px }
+  .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:12px }
+  .b { border-top:1px solid var(--line); padding:9px 0 } .st { font-weight:600 } .CONFIRMED { color:var(--ok) } .PENDING { color:var(--wait) } .CANCELLED { color:var(--dim) }
+  .b button { padding:2px 8px; font-size:13px; margin-top:4px }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums } td,th { text-align:left; padding:4px 6px 4px 0; border-top:1px solid var(--line) } th { color:var(--dim); font-weight:500; border:0 }
+  #msg { min-height:22px; color:var(--accent) }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cinema booking</h1>
+  <label>Name <input id="name" value="Aruzhan"></label>
+  <label>E-mail <input id="email" value="aruzhan@example.com"></label>
+  <span>Wallet: <b id="balance">-</b></span>
+  <button id="topup">Top up 10 000</button>
+</header>
+<main>
+  <section><h2>Showtimes</h2><div id="shows"></div></section>
+  <div>
+    <section>
+      <h2 id="title">Choose a showtime</h2>
+      <div class="screen">screen</div>
+      <div class="hall" id="hall"></div>
+      <div class="bar"><button class="main" id="book" disabled>Book</button><span id="chosen" class="dim">No seats selected</span></div>
+      <div id="msg" role="status"></div>
+    </section>
+    <section><h2>My bookings</h2><div id="mine" class="dim">Nothing yet</div></section>
+  </div>
+  <div>
+    <section><h2>Shards</h2><div id="cluster"></div></section>
+    <section><h2>Sales (built from Kafka events)</h2><table id="sales"></table></section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
+const money = n => Number(n).toLocaleString("ru-RU") + " ₸";
+const email = () => encodeURIComponent($("email").value.trim().toLowerCase());
+let shows = [], current = null, selected = new Set(), pendingKey = null;
+
+async function api(path, opt) {
+  const r = await fetch("/api/" + path, opt), body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Error " + r.status);
+  return body;
+}
+const post = (path, body, headers = {}) => api(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body || {}) });
+
+async function loadShows() {
+  shows = await api("booking/showtimes");
+  $("shows").innerHTML = shows.map(s => `<button class="show ${s.id === current ? "on" : ""}" data-id="${s.id}"><b>${esc(s.title)}</b><br>
+    <span class="dim">${esc(s.hall)}, ${new Date(s.starts_at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}, ${money(s.price)}<br>
+    free ${s.free} of ${s.total}, shard ${s.shard}</span></button>`).join("");
+}
+async function loadHall() {
+  if (!current) return;
+  const rows = {};
+  for (const s of await api(`booking/showtimes/${current}/seats`)) {
+    if (s.status !== "AVAILABLE") selected.delete(s.seat_code);
+    (rows[s.row_label] ??= []).push(s);
+  }
+  $("hall").innerHTML = Object.entries(rows).map(([l, seats]) => `<div class="row"><b>${l}</b>${seats.map(s =>
+    `<button class="seat ${s.status} ${selected.has(s.seat_code) ? "sel" : ""}" data-s="${s.seat_code}" aria-label="${s.seat_code} ${s.status}" ${s.status !== "AVAILABLE" ? "disabled" : ""}>${s.seat_number}</button>`).join("")}</div>`).join("");
+  showChosen();
+}
+function showChosen() {
+  const s = shows.find(x => x.id === current);
+  $("title").textContent = s ? `${s.title}, ${s.hall}` : "Choose a showtime";
+  $("chosen").textContent = selected.size ? `${[...selected].sort().join(", ")} = ${money(selected.size * s.price)}` : "No seats selected";
+  $("book").disabled = !selected.size;
+}
+async function loadMine() {
+  if (!$("email").value.includes("@")) return;
+  const list = await api(`booking/customers/${email()}/bookings`);
+  $("mine").innerHTML = list.map(b => `<div class="b"><span class="st ${b.status}">${b.status}</span> ${esc(b.id)}, seats ${b.seats.join(", ")}, ${money(b.amount)}
+    <div class="dim">${b.cancel_reason ? esc(b.cancel_reason) : ""}</div>${b.status !== "CANCELLED" ? `<button data-cancel="${esc(b.id)}">Cancel</button>` : ""}</div>`).join("") || "Nothing yet";
+  $("balance").textContent = await api(`payment/accounts/${email()}`).then(a => money(a.balance), () => "opens with the first booking");
+}
+async function loadCluster() {
+  const c = await api("booking/cluster");
+  $("cluster").innerHTML = c.shards.map(s => `<div class="b"><b>Shard ${s.shard}</b> <span class="dim">buckets ${s.buckets}</span><br>
+    primary: ${s.primary ? `<b>${esc(s.primary)}</b>` : `<b class="PENDING">unavailable</b>`}<br>
+    ${s.primary ? `replica: ${s.replicas.map(r => `${esc(r.name)} (${r.state}, lag ${r.lag_bytes} B)`).join(", ") || "<b class='PENDING'>none</b>"}<br>
+    <span class="dim">outbox waiting: ${s.outbox_waiting}, bookings: ${Object.entries(s.bookings).map(([k, v]) => k + " " + v).join(", ") || 0}</span>` : ""}</div>`).join("") + `<div class="dim">answered by ${esc(c.instance)}</div>`;
+}
+async function loadSales() {
+  $("sales").innerHTML = "<tr><th>Movie</th><th>Seats</th><th>Revenue</th></tr>" +
+    (await api("analytics/sales")).map(r => `<tr><td>${esc(r.movie_title)}</td><td>${r.seats_sold}</td><td>${money(r.revenue)}</td></tr>`).join("");
+}
+$("shows").onclick = e => { const b = e.target.closest("[data-id]"); if (b) { current = +b.dataset.id; selected.clear(); pendingKey = null; $("msg").textContent = ""; loadShows(); loadHall(); } };
+$("hall").onclick = e => { const c = e.target.dataset.s; if (!c) return; selected.has(c) ? selected.delete(c) : selected.add(c); pendingKey = null; e.target.classList.toggle("sel"); showChosen(); };
+$("book").onclick = async () => {
+  $("book").disabled = true;
+  pendingKey ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  try {
+    const b = await post("booking/bookings", { customer_name: $("name").value, customer_email: $("email").value.trim(), showtime_id: current, seats: [...selected] }, { "Idempotency-Key": pendingKey });
+    $("msg").textContent = `${b.booking_id}: accepted, waiting for the payment`;
+    selected.clear(); pendingKey = null;
+  } catch (e) { $("msg").textContent = e.message; }
+  tick();
+};
+$("mine").onclick = async e => { const id = e.target.dataset.cancel; if (id) { await post(`booking/bookings/${id}/cancel`).catch(x => $("msg").textContent = x.message); tick(); } };
+$("topup").onclick = async () => { await post(`payment/accounts/${email()}/topup`, { amount: 10000 }).catch(x => $("msg").textContent = x.message); loadMine(); };
+$("email").onchange = loadMine;
+const tick = () => Promise.allSettled([loadHall(), loadMine(), loadCluster(), loadSales()]);
+loadShows().catch(e => $("msg").textContent = e.message); tick();
+(async () => { for (;;) { await new Promise(r => setTimeout(r, 2000)); if (!document.hidden) await tick(); } })();
+setInterval(() => document.hidden || loadShows().catch(() => {}), 8000);
+</script>
+</body>
+</html>

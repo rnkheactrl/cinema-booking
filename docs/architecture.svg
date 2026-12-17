@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 960" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#22211f">
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+  <style>
+    .t{font-size:17px;font-weight:600} .s{font-size:13px;fill:#55524c} .svc{fill:#fff;stroke:#22211f;stroke-width:1.6} .db{fill:#e8eef6;stroke:#3a5f8a;stroke-width:1.5}
+    .k{fill:#fbf3df;stroke:#b07410;stroke-width:1.6} .tp{fill:#fff;stroke:#b07410} .l{fill:none;stroke-width:2} .h{stroke:#22211f} .p{stroke:#2c7a4b} .c{stroke:#2463a8} .d{stroke:#3a5f8a} .r{stroke:#3a5f8a;stroke-dasharray:6 4}
+    .lb{font-size:13px}
+  </style>
+</defs>
+<rect width="1400" height="960" fill="#fff"/>
+<text x="40" y="42" font-size="24" font-weight="600">Cinema booking: architecture</text>
+<text x="40" y="66" class="s">HTTP/JSON from the client, Avro events through Kafka between services, every service owns its database</text>
+
+<rect x="40" y="100" width="190" height="64" rx="8" class="svc"/><text x="56" y="127" class="t">Client</text><text x="56" y="148" class="s">web page, load test</text>
+<rect x="320" y="100" width="220" height="64" rx="8" class="svc"/><text x="336" y="127" class="t">gateway :9000</text><text x="336" y="148" class="s">nginx, least_conn balancing</text>
+<path class="l h" d="M230 132H318" marker-end="url(#a)"/><text x="248" y="124" class="lb">HTTP</text>
+
+<rect x="320" y="226" width="220" height="112" rx="8" class="svc"/><rect x="330" y="236" width="220" height="112" rx="8" class="svc"/>
+<text x="346" y="264" class="t">booking x2</text><text x="346" y="286" class="s">showtimes, seats, bookings</text><text x="346" y="306" class="s">shard router, hold timeout</text><text x="346" y="326" class="s">outbox relay, one leader</text>
+<path class="l h" d="M430 164V224" marker-end="url(#a)"/>
+
+<rect x="680" y="92" width="680" height="286" rx="10" fill="#f7f9fc" stroke="#3a5f8a" stroke-dasharray="3 4"/>
+<text x="700" y="118" class="t">booking_db: PostgreSQL, 2 shards by showtime_id</text>
+<text x="700" y="138" class="s">md5(showtime_id) % 64 buckets: 0..31 shard 0, 32..63 shard 1</text>
+<g id="sh">
+  <path class="db" d="M720 168v48c0 14 190 14 190 0v-48"/><ellipse cx="815" cy="168" rx="95" ry="11" class="db"/><text x="815" y="204" text-anchor="middle" font-weight="600">shard0-a  primary</text>
+  <path class="db" d="M1140 168v48c0 14 190 14 190 0v-48"/><ellipse cx="1235" cy="168" rx="95" ry="11" class="db"/><text x="1235" y="204" text-anchor="middle" font-weight="600">shard0-b  replica</text>
+  <path class="l r" d="M912 194H1138" marker-end="url(#a)"/><text x="1025" y="186" text-anchor="middle" class="lb">WAL streaming, async</text>
+</g>
+<path class="db" d="M720 272v48c0 14 190 14 190 0v-48"/><ellipse cx="815" cy="272" rx="95" ry="11" class="db"/><text x="815" y="308" text-anchor="middle" font-weight="600">shard1-a  primary</text>
+<path class="db" d="M1140 272v48c0 14 190 14 190 0v-48"/><ellipse cx="1235" cy="272" rx="95" ry="11" class="db"/><text x="1235" y="308" text-anchor="middle" font-weight="600">shard1-b  replica</text>
+<path class="l r" d="M912 298H1138" marker-end="url(#a)"/><text x="1025" y="290" text-anchor="middle" class="lb">WAL streaming, async</text>
+<path class="l d" d="M552 262H640V198H718" marker-end="url(#a)"/><path class="l d" d="M640 262V302H718" marker-end="url(#a)"/>
+<text x="562" y="252" class="lb">writes</text>
+<path class="l r" d="M552 334H610V346H1235V334" marker-end="url(#a)"/><text x="930" y="366" text-anchor="middle" class="lb">reads go to the replicas (read token: fall back to primary)</text>
+
+<rect x="40" y="440" width="1320" height="170" rx="10" class="k"/>
+<text x="60" y="468" class="t">Kafka: 3 brokers, KRaft (Raft)</text><text x="396" y="468" class="s">replication factor 3, min.insync.replicas 2, acks=all</text>
+<rect x="60" y="486" width="560" height="104" rx="6" class="tp"/><text x="78" y="511" font-weight="600">booking-events, 6 partitions, key = booking_id</text><text x="78" y="534" class="s">BookingCreated, BookingConfirmed, BookingCancelled</text>
+<rect x="660" y="486" width="430" height="104" rx="6" class="tp"/><text x="678" y="511" font-weight="600">payment-events, 6 partitions, key = booking_id</text><text x="678" y="534" class="s">PaymentCompleted, PaymentFailed, PaymentRefunded</text>
+<rect x="1130" y="486" width="210" height="104" rx="6" class="tp"/><text x="1148" y="511" font-weight="600">dead-letter</text><text x="1148" y="534" class="s">messages that can not</text><text x="1148" y="552" class="s">be processed</text>
+<g fill="#fbf3df" stroke="#b07410"><path d="M78 552h70v24h-70zM154 552h70v24h-70zM230 552h70v24h-70zM306 552h70v24h-70zM382 552h70v24h-70zM458 552h70v24h-70z"/><path d="M678 552h56v24h-56zM740 552h56v24h-56zM802 552h56v24h-56zM864 552h56v24h-56zM926 552h56v24h-56zM988 552h56v24h-56z"/></g>
+<g font-size="12" text-anchor="middle"><text x="113" y="568">p0</text><text x="189" y="568">p1</text><text x="265" y="568">p2</text><text x="341" y="568">p3</text><text x="417" y="568">p4</text><text x="493" y="568">p5</text><text x="706" y="568">p0</text><text x="768" y="568">p1</text><text x="830" y="568">p2</text><text x="892" y="568">p3</text><text x="954" y="568">p4</text><text x="1016" y="568">p5</text></g>
+
+<path class="l p" d="M380 350V484" marker-end="url(#a)"/><text x="370" y="410" text-anchor="end" class="lb">1  outbox relay publishes</text>
+<path class="l c" d="M720 484V410H500V350" marker-end="url(#a)"/><text x="736" y="410" class="lb">4  payment result: CONFIRMED or CANCELLED</text>
+
+<rect x="60" y="690" width="290" height="92" rx="8" class="svc"/><text x="76" y="716" class="t">analytics</text><text x="76" y="738" class="s">sales by movie, per-minute windows,</text><text x="76" y="757" class="s">can be rebuilt from the log</text>
+<rect x="400" y="690" width="290" height="92" rx="8" class="svc"/><text x="416" y="716" class="t">ticket</text><text x="416" y="738" class="s">issues a ticket on Confirmed,</text><text x="416" y="757" class="s">revokes it on Cancelled</text>
+<rect x="760" y="690" width="330" height="92" rx="8" class="svc"/><text x="776" y="716" class="t">payment</text><text x="776" y="738" class="s">charges on Created, refunds on Cancelled,</text><text x="776" y="757" class="s">own outbox</text>
+<path class="l c" d="M190 592V688" marker-end="url(#a)"/><path class="l c" d="M500 592V688" marker-end="url(#a)"/><path class="l c" d="M590 592V650H800V688" marker-end="url(#a)"/>
+<text x="200" y="645" class="lb">5</text><text x="510" y="645" class="lb">5</text><text x="690" y="643" class="lb">2</text>
+<path class="l p" d="M960 688V594" marker-end="url(#a)"/><text x="972" y="645" class="lb">3  outbox relay publishes</text>
+
+<path class="db" d="M90 834v44c0 14 230 14 230 0v-44"/><ellipse cx="205" cy="834" rx="115" ry="11" class="db"/><text x="205" y="865" text-anchor="middle" font-weight="600">analytics_db  PostgreSQL</text><text x="205" y="907" text-anchor="middle" class="s">facts partitioned by day</text>
+<path class="db" d="M430 834v44c0 14 230 14 230 0v-44"/><ellipse cx="545" cy="834" rx="115" ry="11" class="db"/><text x="545" y="865" text-anchor="middle" font-weight="600">ticket_db  MongoDB</text><text x="545" y="907" text-anchor="middle" class="s">one ticket = one document</text>
+<path class="db" d="M810 834v44c0 14 230 14 230 0v-44"/><ellipse cx="925" cy="834" rx="115" ry="11" class="db"/><text x="925" y="865" text-anchor="middle" font-weight="600">payment_db  PostgreSQL</text><text x="925" y="907" text-anchor="middle" class="s">wallets, double-entry ledger</text>
+<path class="l d" d="M205 784V820" marker-end="url(#a)" marker-start="url(#a)"/><path class="l d" d="M545 784V820" marker-end="url(#a)" marker-start="url(#a)"/><path class="l d" d="M925 784V820" marker-end="url(#a)" marker-start="url(#a)"/>
+
+<g transform="translate(1150 690)"><text y="14" font-weight="600">Arrows</text>
+<path class="l h" d="M0 36H50" marker-end="url(#a)"/><text x="62" y="41" class="lb">HTTP / JSON</text>
+<path class="l p" d="M0 62H50" marker-end="url(#a)"/><text x="62" y="67" class="lb">publish event (Avro)</text>
+<path class="l c" d="M0 88H50" marker-end="url(#a)"/><text x="62" y="93" class="lb">consumer group reads</text>
+<path class="l d" d="M0 114H50" marker-end="url(#a)"/><text x="62" y="119" class="lb">SQL / MongoDB</text>
+<path class="l r" d="M0 140H50" marker-end="url(#a)"/><text x="62" y="145" class="lb">replication, replica reads</text>
+<text y="178" class="lb">Numbers 1-5: order of steps</text><text y="197" class="lb">for a successful booking</text></g>
+</svg>

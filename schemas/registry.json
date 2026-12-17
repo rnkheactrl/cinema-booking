@@ -1,0 +1,9 @@
+{
+  "1": "BookingCreated.v1",
+  "2": "BookingConfirmed.v1",
+  "3": "BookingCancelled.v1",
+  "4": "PaymentCompleted.v1",
+  "5": "PaymentFailed.v1",
+  "6": "PaymentRefunded.v1",
+  "7": "BookingCreated.v2"
+}
