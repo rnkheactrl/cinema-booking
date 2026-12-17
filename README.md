@@ -4,8 +4,21 @@ This is our final project for the Data-Intensive Applications course. It is a sy
 
 ## Team
 
-- Kharasova Nargiz
-- Evelina Tsoi
+**Kharasova Nargiz**
+- Booking service: booking seats in one transaction, `Idempotency-Key`, hold expiry (`services/booking.py`)
+- Shards and PostgreSQL replication, switching to a replica (`common/sharding.py`, `common/db.py`, `infra/postgres/`)
+- Kafka: outbox, consumers, retries and the dead-letter topic (`common/kafka.py`, `common/outbox.py`, `docker-compose.yml`)
+- Demo script, architecture diagram, README (`demo.ps1`, `docs/`)
+
+**Evelina Tsoi**
+- Payment service: wallets and the double-entry ledger (`services/payment.py`, `db/payment/`)
+- Ticket service on MongoDB: tickets and QR codes (`services/ticket.py`, `db/ticket/`)
+- Analytics: the events table split by day (`services/analytics.py`, `db/analytics/`)
+- Avro event schemas and the codec (`schemas/`, `common/codec.py`)
+- Web page (`web/index.html`)
+
+**Together**
+- Tests and tools: end-to-end tests, load test, write skew demo, database consistency check (`tests/`, `tools/`)
 
 ![Architecture](docs/architecture.png)
 
